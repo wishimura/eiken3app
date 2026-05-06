@@ -130,7 +130,38 @@ export function GrammarClient({ playlistId, initialWatchedIds }: Props) {
     [watched],
   );
 
-  // Load YouTube iframe player
+  // Fetch video titles in background via noembed (CORS-friendly)
+  useEffect(() => {
+    if (videoIds.length === 0) return;
+    let cancelled = false;
+
+    async function fetchTitles() {
+      for (const id of videoIds) {
+        if (cancelled) break;
+        if (titles[id]) continue;
+        try {
+          const res = await fetch(
+            `https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`,
+          );
+          if (!res.ok) continue;
+          const json = (await res.json()) as { title?: string };
+          if (cancelled) break;
+          if (json.title) {
+            setTitles((prev) =>
+              prev[id] ? prev : { ...prev, [id]: json.title! },
+            );
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    void fetchTitles();
+    return () => {
+      cancelled = true;
+    };
+  }, [videoIds, titles]);
   useEffect(() => {
     let disposed = false;
     (async () => {
@@ -350,7 +381,7 @@ export function GrammarClient({ playlistId, initialWatchedIds }: Props) {
                         isWatched ? "text-muted-foreground" : "text-foreground"
                       }`}
                     >
-                      {title ?? "(読み込み中…)"}
+                      {title ?? `レッスン ${i + 1}`}
                     </span>
                   </button>
 
